@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Ленивый кот - тапалка</title>
+    <style>
+        * {
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            background: linear-gradient(135deg, #2b1e1a, #1f1410);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            margin: 0;
+            padding: 16px;
+        }
+        .container {
+            text-align: center;
+            max-width: 400px;
+            width: 100%;
+            background: rgba(0,0,0,0.3);
+            border-radius: 48px;
+            padding: 20px;
+            backdrop-filter: blur(4px);
+        }
+        .balance {
+            font-size: 48px;
+            font-weight: bold;
+            color: #ffd966;
+            text-shadow: 0 2px 4px #00000055;
+            background: #1e120e;
+            border-radius: 60px;
+            padding: 12px 24px;
+            margin-bottom: 20px;
+            display: inline-block;
+        }
+        .cat {
+            width: 260px;
+            cursor: pointer;
+            transition: transform 0.08s linear;
+            margin: 20px auto;
+            display: block;
+            filter: drop-shadow(0 12px 18px rgba(0,0,0,0.4));
+        }
+        .cat:active {
+            transform: scale(0.94);
+        }
+        .boost-panel {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            margin-top: 24px;
+        }
+        .boost-btn {
+            background: #f4a261;
+            border: none;
+            border-radius: 100px;
+            padding: 12px 20px;
+            font-weight: bold;
+            color: #2c1a12;
+            font-size: 16px;
+            cursor: pointer;
+            box-shadow: 0 4px 0 #b95f1a;
+            transition: 0.05s linear;
+        }
+        .boost-btn:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0 #b95f1a;
+        }
+        .energy {
+            margin-top: 20px;
+            color: #ffe0b5;
+            font-size: 18px;
+        }
+        .energy-bar {
+            background: #5a3e32;
+            border-radius: 20px;
+            height: 12px;
+            width: 200px;
+            margin: 8px auto;
+            overflow: hidden;
+        }
+        .energy-fill {
+            background: #ffb347;
+            width: 100%;
+            height: 100%;
+            border-radius: 20px;
+        }
+        .click-bonus {
+            position: fixed;
+            pointer-events: none;
+            font-weight: bold;
+            font-size: 24px;
+            color: #ffd966;
+            text-shadow: 0 0 4px black;
+            animation: floatUp 0.6s ease-out forwards;
+            z-index: 1000;
+        }
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translateY(0px) scale(1); }
+            100% { opacity: 0; transform: translateY(-70px) scale(1.2); }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="balance">🐟 <span id="coinCounter">0</span></div>
+    <img id="catImage" class="cat" src="https://cdn-icons-png.flaticon.com/512/219/219983.png" alt="ленивый кот">
+    <div class="energy">
+        <div>😴 Энергия</div>
+        <div class="energy-bar"><div id="energyFill" class="energy-fill"></div></div>
+        <span id="energyText">1000</span> / 1000
+    </div>
+    <div class="boost-panel">
+        <button class="boost-btn" id="doubleBoost">🐾 x2 на 30с</button>
+        <button class="boost-btn" id="autoBoost">🤖 Автоклик (10с)</button>
+    </div>
+</div>
+
+<script>
+    // Игровые переменные
+    let coins = parseInt(localStorage.getItem('lazyCatCoins')) || 0;
+    let energy = 1000;
+    const MAX_ENERGY = 1000;
+    let clickMultiplier = 1;
+    let doubleActive = false;
+    let doubleTimeout = null;
+    let autoInterval = null;
+
+    // Элементы DOM
+    const coinSpan = document.getElementById('coinCounter');
+    const energyFillDiv = document.getElementById('energyFill');
+    const energyTextSpan = document.getElementById('energyText');
+    const catImg = document.getElementById('catImage');
+    
+    function updateUI() {
+        coinSpan.innerText = Math.floor(coins);
+        let percent = (energy / MAX_ENERGY) * 100;
+        energyFillDiv.style.width = percent + '%';
+        energyTextSpan.innerText = Math.floor(energy);
+        localStorage.setItem('lazyCatCoins', coins);
+    }
+
+    function addCoins(amount) {
+        coins += amount;
+        updateUI();
+    }
+
+    function useEnergy(cost = 1) {
+        if (energy >= cost) {
+            energy -= cost;
+            updateUI();
+            return true;
+        }
+        return false;
+    }
+
+    // Тап по коту
+    function handleTap(e) {
+        if (!useEnergy(1)) {
+            // визуальный отказ
+            showFloatingText("😴 нет энергии", e.clientX, e.clientY);
+            return;
+        }
+        let gain = clickMultiplier;
+        addCoins(gain);
+        showFloatingText(`+${gain} 🐟`, e.clientX, e.clientY);
+        
+        // анимация кота
+        catImg.style.transform = 'scale(0.92)';
+        setTimeout(() => { catImg.style.transform = ''; }, 100);
+    }
+    
+    function showFloatingText(text, x, y) {
+        const div = document.createElement('div');
+        div.innerText = text;
+        div.className = 'click-bonus';
+        div.style.left = (x - 30) + 'px';
+        div.style.top = (y - 40) + 'px';
+        document.body.appendChild(div);
+        setTimeout(() => div.remove(), 600);
+    }
+
+    // Восстановление энергии
+    setInterval(() => {
+        if (energy < MAX_ENERGY) {
+            energy = Math.min(MAX_ENERGY, energy + 5);
+            updateUI();
+        }
+    }, 1000);
+    
+    // Автокликер (пассивный доход)
+    function startAutoClicker() {
+        if (autoInterval) return;
+        autoInterval = setInterval(() => {
+            if (useEnergy(1)) {
+                let gain = clickMultiplier;
+                addCoins(gain);
+                // можно без флоатинга, но для эффекта:
+                let centerX = window.innerWidth/2;
+                let centerY = window.innerHeight/2;
+                showFloatingText(`🤖 +${gain}`, centerX, centerY);
+            }
+        }, 10000);
+    }
+    
+    // Удвоение клика на 30 секунд
+    function activateDouble() {
+        if (doubleActive) return;
+        doubleActive = true;
+        clickMultiplier = 2;
+        if (doubleTimeout) clearTimeout(doubleTimeout);
+        doubleTimeout = setTimeout(() => {
+            clickMultiplier = 1;
+            doubleActive = false;
+        }, 30000);
+        showFloatingText("✨ x2 АКТИВНО! ✨", window.innerWidth/2, 100);
+    }
+    
+    // Привязываем тап (с поддержкой мыши и тача)
+    catImg.addEventListener('click', (e) => {
+        e.preventDefault();
+        handleTap(e);
+    });
+    catImg.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        const touch = e.touches[0];
+        handleTap(touch);
+    });
+    
+    document.getElementById('doubleBoost').onclick = () => {
+        if (!useEnergy(20)) {
+            alert("Не хватает энергии (нужно 20)");
+            return;
+        }
+        activateDouble();
+    };
+    document.getElementById('autoBoost').onclick = () => {
+        if (!useEnergy(50)) {
+            alert("Не хватает энергии (нужно 50)");
+            return;
+        }
+        startAutoClicker();
+        alert("Автокликер включён! +1 монета каждые 10 сек");
+    };
+    
+    updateUI();
+    
+    // Инициализация WebApp (чтобы Telegram знал, что приложение готово)
+    if (window.Telegram && window.Telegram.WebApp) {
+        Telegram.WebApp.ready();
+        Telegram.WebApp.expand();
+    }
+</script>
+</body>
+</html>
